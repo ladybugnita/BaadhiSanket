@@ -1,0 +1,21 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: baadhisanket-backend
+  data:
+    mongodb:
+      uri: ${MONGO_URI}
+baadhi:
+  ml-api-url: ${ML_API_URL}
+  forecast-refresh-ms: ${FORECAST_REFRESH_MS}
+  forecast-on-startup: ${FORECAST_ON_STARTUP:false}
+  telegram-bot-token: ${TELEGRAM_BOT_TOKEN}
+  cors-origins: ${CORS_ORIGINS}
+  nepnlp-url: ${NEPNLP_URL}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+

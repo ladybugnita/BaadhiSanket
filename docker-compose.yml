@@ -1,0 +1,52 @@
+services:
+  mongo:
+    image: mongo:7.0
+    ports: ["27017:27017"]
+    volumes: [mongo_data:/data/db]
+
+  
+  pipeline:
+    build: ./ml
+    command: python -m scripts.rebuild_all
+    environment:
+      MONGO_URI: mongodb://mongo:27017/baadhisanket
+    volumes: ["./data:/app/data", "./models:/app/models"]
+    depends_on: [mongo]
+    profiles: ["pipeline"]
+
+  ml-api:
+    build: ./ml
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+    environment:
+      MONGO_URI: mongodb://mongo:27017/baadhisanket
+    volumes: ["./data:/app/data", "./models:/app/models"]
+    ports: ["8000:8000"]
+    depends_on: [mongo]
+
+  backend:
+    build: ./backend
+    environment:
+      MONGO_URI: mongodb://mongo:27017/baadhisanket
+      ML_API_URL: http://ml-api:8000
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      NEPNLP_URL: ${NEPNLP_URL:-http://nepnlp:8000}
+    ports: ["8080:8080"]
+    depends_on: [mongo, ml-api]
+
+  nepnlp:
+    image: local-languagenlp-ml-service:latest
+    build: "${NEPNLP_DIR:-../Local-language NLP}/ml-service"
+    environment:
+      NEPNLP_MODELS_DIR: /app/models_store
+      NEPNLP_ENABLE_TRANSLATION: "1"
+    volumes: ["${NEPNLP_DIR:-../Local-language NLP}/ml-service/models_store:/app/models_store"]
+    ports: ["8001:8000"]
+    profiles: ["nlp"]
+
+  frontend:
+    build: ./frontend
+    ports: ["3000:80"]
+    depends_on: [backend]
+
+volumes:
+  mongo_data:

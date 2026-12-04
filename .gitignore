@@ -1,0 +1,21 @@
+# data and models are rebuilt by scripts (see README)
+data/
+models/
+*.joblib
+*.pkl
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+# java
+backend/target/
+*.class
+# node
+frontend/node_modules/
+frontend/dist/
+# env and IDE
+.env
+.idea/
+.vscode/
+*.iml
