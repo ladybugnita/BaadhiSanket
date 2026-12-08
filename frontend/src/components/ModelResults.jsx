@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import { SkeletonRows } from './Skeleton'
 
 const f = (v, d = 2) => (v === null || v === undefined ? 'n/a' : Number(v).toFixed(d))
 
 export default function ModelResults() {
-  const [metrics, setMetrics] = useState([])
+  const [metrics, setMetrics] = useState(null)
   const [analysis, setAnalysis] = useState(null)
   const [rainfc, setRainfc] = useState(null)
   const [error, setError] = useState(null)
@@ -18,10 +19,11 @@ export default function ModelResults() {
   return (
     <div className="stack">
       <section className="card">
-        <h2>मोडेल बनाम आधार <small>Model (LightGBM) vs baseline ("tomorrow = today")</small></h2>
-        {analysis && <p className="muted">Test period: {analysis.testPeriod?.[0]} to {analysis.testPeriod?.[1]}. Trained on 1997–2016, tuned on 2017–2019. Never a random split.</p>}
+        <h2><span lang="ne">मोडेल बनाम आधार</span> <small>Model (LightGBM) vs baseline ("tomorrow = today")</small></h2>
+        {analysis && <p className="muted small">Test period: {analysis.testPeriod?.[0]} to {analysis.testPeriod?.[1]}. Trained on 1997–2016, tuned on 2017–2019. Never a random split.</p>}
         {error && <p className="error">{error}</p>}
-        <div className="scroll">
+        {!metrics && !error && <SkeletonRows rows={8} />}
+        {metrics && <div className="scroll">
           <table className="table">
             <thead>
               <tr><th>Station</th><th>Lead</th><th>MAE model</th><th>MAE baseline</th><th>Gain</th>
@@ -43,19 +45,21 @@ export default function ModelResults() {
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
         <p className="small">
           <strong>Why recall comes first:</strong> a missed flood can cost lives, while a false alarm costs trust.
+        </p>
+        <details className="notes"><summary>How alerts are tuned</summary><p>
           The model raises an alert when its forecast reaches <em>margin × threshold</em> (margin ≤ 1). The margin was chosen on
           2017–2019 data to maximise F2, a score that weights recall twice as much as precision. This catches more
           floods but issues more false alarms than a cautious system would. Note that the baseline's precision looks high
           only because it repeats today's level: it never warns <em>before</em> a rise.
-        </p>
+        </p></details>
       </section>
 
       {rainfc && (
         <section className="card">
-          <h2>वर्षा पूर्वानुमान सहितको मोडेल <small>Adding the rainfall forecast as an input</small></h2>
+          <h2><span lang="ne">वर्षा पूर्वानुमान सहितको मोडेल</span> <small>Adding the rainfall forecast as an input</small></h2>
           <p className="small">
             A second model also gets the forecast basin rainfall for the next 1–3 days. It was trained on 1997–2019
             using the rain that actually fell (no older forecast archive exists), then tested here with the forecasts
@@ -100,7 +104,7 @@ export default function ModelResults() {
 
       {analysis && (
         <section className="card">
-          <h2>वास्तविक घटना परीक्षण <small>Real past events</small></h2>
+          <h2><span lang="ne">वास्तविक घटना परीक्षण</span> <small>Real past events</small></h2>
           <div className="scroll">
             <table className="table">
               <thead><tr><th>Event</th><th>Station</th><th>Peak day</th><th>Observed peak</th><th>Level</th><th>Forecast for peak day (24h / 48h / 72h before)</th><th>Model lead time</th><th>Status</th></tr></thead>

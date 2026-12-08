@@ -59,7 +59,10 @@ public class BasinController {
                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         data.station(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "unknown station"));
-        LocalDate end = to != null ? to : LocalDate.now();
+        LocalDate today = LocalDate.now();
+        LocalDate end = to != null && !to.isAfter(today.plusDays(30)) ? to : today;
+        if (end.isBefore(LocalDate.of(1990, 1, 1))) end = LocalDate.of(1990, 1, 1);
+        if (from != null && from.isAfter(end)) from = end;
         LocalDate start = from != null ? from : end.minusDays(120);
         if (start.isBefore(end.minusYears(3))) start = end.minusYears(3);
         return data.series(id, start, end);

@@ -1,7 +1,8 @@
 services:
   mongo:
     image: mongo:7.0
-    ports: ["27017:27017"]
+    # Bound to this machine only: the database has no password and must never be reachable from outside.
+    ports: ["127.0.0.1:27017:27017"]
     volumes: [mongo_data:/data/db]
 
   
@@ -20,7 +21,7 @@ services:
     environment:
       MONGO_URI: mongodb://mongo:27017/baadhisanket
     volumes: ["./data:/app/data", "./models:/app/models"]
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     depends_on: [mongo]
 
   backend:
@@ -30,7 +31,10 @@ services:
       ML_API_URL: http://ml-api:8000
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       NEPNLP_URL: ${NEPNLP_URL:-http://nepnlp:8000}
-    ports: ["8080:8080"]
+      FORECAST_REFRESH_MS: ${FORECAST_REFRESH_MS:-21600000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+    ports: ["127.0.0.1:8080:8080"]
     depends_on: [mongo, ml-api]
 
   nepnlp:
@@ -40,7 +44,7 @@ services:
       NEPNLP_MODELS_DIR: /app/models_store
       NEPNLP_ENABLE_TRANSLATION: "1"
     volumes: ["${NEPNLP_DIR:-../Local-language NLP}/ml-service/models_store:/app/models_store"]
-    ports: ["8001:8000"]
+    ports: ["127.0.0.1:8001:8000"]
     profiles: ["nlp"]
 
   frontend:

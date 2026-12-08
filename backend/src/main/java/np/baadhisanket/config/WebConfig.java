@@ -20,7 +20,8 @@ public class WebConfig implements WebMvcConfigurer {
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/api/**")
                 .allowedOrigins(props.corsOrigins().split(","))
-                .allowedMethods("GET", "POST", "DELETE");
+                .allowedMethods("GET", "POST")
+                .allowedHeaders("Content-Type", "X-Admin-Token");
     }
 
     @Bean

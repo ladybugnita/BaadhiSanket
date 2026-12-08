@@ -14,12 +14,16 @@ import np.baadhisanket.model.RiskLevel;
 import np.baadhisanket.service.AlertMessageService;
 import np.baadhisanket.service.BasinDataService;
 import np.baadhisanket.service.ForecastService;
+import np.baadhisanket.config.BaadhiProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.bson.Document;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -27,18 +31,29 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 @RestController
 @RequestMapping("/api")
 public class AlertController {
 
     private static final Set<String> REPORT_TYPES = Set.of("RISING_WATER", "FLOODING", "LANDSLIDE", "ROAD_BLOCKED");
+    private static final Logger log = LoggerFactory.getLogger(AlertController.class);
+    /** Minimum time between two manual forecast runs, so the ML service cannot be flooded. */
+    static final long REFRESH_COOLDOWN_MS = 5 * 60_000;
+
+    private final AtomicBoolean refreshRunning = new AtomicBoolean(false);
+    private final AtomicLong lastManualRefresh = new AtomicLong(0);
+    private final BaadhiProperties props;
 
     private final ForecastService forecasts;
     private final AlertMessageService messages;
@@ -50,7 +65,8 @@ public class AlertController {
 
     public AlertController(ForecastService forecasts, AlertMessageService messages, BasinDataService data,
                            AlertRepository alerts, SubscriptionRepository subscriptions,
-                           SmsLogRepository smsLog, CommunityReportRepository reports) {
+                           SmsLogRepository smsLog, CommunityReportRepository reports, BaadhiProperties props) {
+        this.props = props;
         this.forecasts = forecasts;
         this.messages = messages;
         this.data = data;
@@ -61,13 +77,34 @@ public class AlertController {
     }
 
     @PostMapping("/forecasts/refresh")
-    public Map<String, Object> refresh() {
+    public Map<String, Object> refresh(@RequestHeader(value = "X-Admin-Token", required = false) String token) {
+        if (props.adminTokenRequired() && !sameSecret(props.adminToken(), token)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "operator token required");
+        }
+        long now = System.currentTimeMillis();
+        long last = lastManualRefresh.get();
+        if (now - last < REFRESH_COOLDOWN_MS) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "forecast was run recently, try again in " + ((REFRESH_COOLDOWN_MS - (now - last)) / 60_000 + 1) + " min");
+        }
+        if (!refreshRunning.compareAndSet(false, true)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "a forecast run is already in progress");
+        }
         try {
+            lastManualRefresh.set(now);
             List<Alert> created = forecasts.refresh();
             return Map.of("newAlerts", created);
         } catch (Exception e) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Forecast failed: " + e.getMessage());
+            log.warn("Manual forecast refresh failed", e);
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Forecast failed, see server log");
+        } finally {
+            refreshRunning.set(false);
         }
+    }
+
+    static boolean sameSecret(String expected, String given) {
+        if (given == null) return false;
+        return MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), given.getBytes(StandardCharsets.UTF_8));
     }
 
     @GetMapping("/alerts")

@@ -25,6 +25,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.Semaphore;
+import java.util.function.Supplier;
 
 @RestController
 @RequestMapping("/api/nlp")
@@ -32,6 +34,10 @@ public class NlpController {
 
     public record TextRequest(@NotBlank @Size(max = 3000) String text) {
     }
+
+    /** NepNLP calls can take minutes on CPU. Cap how many run at once so they cannot use up every server thread. */
+    static final int MAX_CONCURRENT_NLP_CALLS = 2;
+    private final Semaphore slots = new Semaphore(MAX_CONCURRENT_NLP_CALLS);
 
     private final NepNlpService nlp;
     private final AlertMessageService messages;
@@ -60,19 +66,21 @@ public class NlpController {
 
     @PostMapping("/translate")
     public Map<String, Object> translate(@Valid @RequestBody TextRequest req) {
+        return limited(() -> {
         String ne = nlp.translateToNepali(req.text());
-        return Map.of("en", req.text(), "ne", ne, "spelling", nlp.spellcheck(ne),
+        return Map.<String, Object>of("en", req.text(), "ne", ne, "spelling", nlp.spellcheck(ne),
                 "note", "Machine translation. A Nepali speaker should review it before it is sent.");
+        });
     }
 
     @PostMapping("/spellcheck")
     public Map<String, Object> spellcheck(@Valid @RequestBody TextRequest req) {
-        return nlp.spellcheck(req.text());
+        return limited(() -> nlp.spellcheck(req.text()));
     }
 
     @PostMapping("/news")
     public Map<String, Object> news(@Valid @RequestBody TextRequest req) {
-        return nlp.checkNews(req.text());
+        return limited(() -> nlp.checkNews(req.text()));
     }
 
 
@@ -82,6 +90,7 @@ public class NlpController {
         Document station = data.station(stationId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "unknown station"));
         LocalDate target = LocalDate.now(AlertMessageService.NEPAL).plusDays(1);
+        return limited(() -> {
         Map<String, Object> out = new LinkedHashMap<>();
         for (Audience a : Audience.values()) {
             Message m = messages.build(ForecastService.place(station), level, target, a);
@@ -93,6 +102,18 @@ public class NlpController {
             out.put(a.name(), row);
         }
         return out;
+        });
+    }
+
+    private <T> T limited(Supplier<T> call) {
+        if (!slots.tryAcquire()) {
+            throw new NepNlpService.Unavailable("NepNLP is busy with other requests. Try again shortly.");
+        }
+        try {
+            return call.get();
+        } finally {
+            slots.release();
+        }
     }
 
     @ExceptionHandler(NepNlpService.Unavailable.class)

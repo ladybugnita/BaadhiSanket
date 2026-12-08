@@ -1,6 +1,8 @@
 package np.baadhisanket.service;
 
 import np.baadhisanket.config.BaadhiProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -29,6 +31,8 @@ public class NepNlpService {
         }
     }
 
+    private static final Logger log = LoggerFactory.getLogger(NepNlpService.class);
+
     private final BaadhiProperties props;
     private final RestClient client;
 
@@ -52,7 +56,7 @@ public class NepNlpService {
     public String translateToNepali(String english) {
         Map<String, Object> r = post("/translate", Map.of("text", english, "source", "en", "target", "ne"));
         if (Boolean.FALSE.equals(r.get("available"))) {
-            throw new Unavailable("NepNLP translation model is not loaded: " + r.get("detail"));
+            throw new Unavailable("NepNLP translation model is not loaded yet.");
         }
         return (String) r.get("translation");
     }
@@ -99,7 +103,8 @@ public class NepNlpService {
         try {
             return client.get().uri(path).retrieve().body(Map.class);
         } catch (RestClientException e) {
-            throw new Unavailable("NepNLP not reachable at " + props.nepnlpUrl() + ": " + e.getMessage());
+            log.warn("NepNLP call to {} failed: {}", props.nepnlpUrl(), e.getMessage());
+            throw new Unavailable("NepNLP is not reachable right now.");
         }
     }
 
@@ -109,7 +114,8 @@ public class NepNlpService {
         try {
             return client.post().uri(path).body(body).retrieve().body(Map.class);
         } catch (RestClientException e) {
-            throw new Unavailable("NepNLP not reachable at " + props.nepnlpUrl() + ": " + e.getMessage());
+            log.warn("NepNLP call to {} failed: {}", props.nepnlpUrl(), e.getMessage());
+            throw new Unavailable("NepNLP is not reachable right now.");
         }
     }
 

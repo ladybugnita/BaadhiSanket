@@ -47,7 +47,7 @@ export default function NlpTools({ stations }) {
   return (
     <div className="stack">
       <section className="card">
-        <h2>नेपाली भाषा उपकरण <small>Nepali language tools from NepNLP</small></h2>
+        <h2><span lang="ne">नेपाली भाषा उपकरण</span> <small>Nepali language tools from NepNLP</small></h2>
         <p className="small">
           NepNLP is a separate Nepali NLP toolkit (translation, spell-check, news classification). BaadhiSanket uses it to
           check its Nepali alerts, translate operators' extra English notes, and sort Nepali news about floods.
@@ -79,7 +79,7 @@ export default function NlpTools({ stations }) {
             </button>
           </div>
           {check && Object.entries(check).map(([aud, r]) => (
-            <div key={aud} className="message" style={{ borderColor: '#1565c0' }}>
+            <div key={aud} className="message">
               <div className="msg-head">{AUDIENCE[aud] || aud}</div>
               <p className="ne"><span className="muted small">Hand-written: </span>{r.ne}</p>
               <Flagged spelling={r.spelling} />
@@ -100,7 +100,7 @@ export default function NlpTools({ stations }) {
               </button>
             </div>
             {translated && (
-              <div className="message" style={{ borderColor: '#8e24aa' }}>
+              <div className="message">
                 <p className="ne">{translated.ne}</p>
                 <Flagged spelling={translated.spelling} />
                 <p className="small muted">{translated.note}</p>
@@ -118,12 +118,12 @@ export default function NlpTools({ stations }) {
               </button>
             </div>
             {newsResult && (
-              <div className="message" style={{ borderColor: newsResult.floodRelated ? '#c62828' : '#78909c' }}>
+              <div className="message">
                 <p>
-                  <span className="badge" style={{ background: newsResult.floodRelated ? '#c62828' : '#78909c' }}>
+                  <span className="badge" style={{ background: newsResult.floodRelated ? '#a3302a' : '#7d8790' }}>
                     {newsResult.floodRelated ? 'Flood / landslide related' : 'Not flood related'}
                   </span>{' '}
-                  {newsResult.inBasin && <span className="badge" style={{ background: '#1565c0' }}>In this basin</span>}
+                  {newsResult.inBasin && <span className="badge" style={{ background: '#1f4e6b' }}>In this basin</span>}
                 </p>
                 <p className="small">
                   NepNLP topic: <strong className="ne">{newsResult.topic?.label}</strong> ({(100 * (newsResult.topic?.confidence || 0)).toFixed(0)}%, {newsResult.topic?.model})

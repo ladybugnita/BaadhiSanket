@@ -1,21 +1,30 @@
 server:
   port: 8080
+  error:
+    include-stacktrace: never
+    include-exception: false
+  max-http-request-header-size: 16KB
+  tomcat:
+    max-swallow-size: 64KB
+    max-http-form-post-size: 64KB
+    connection-timeout: 20s
 spring:
   application:
     name: baadhisanket-backend
   data:
     mongodb:
-      uri: ${MONGO_URI}
+      uri: ${MONGO_URI:mongodb://localhost:27017/baadhisanket}
 baadhi:
-  ml-api-url: ${ML_API_URL}
-  forecast-refresh-ms: ${FORECAST_REFRESH_MS}
+  ml-api-url: ${ML_API_URL:http://localhost:8000}
+  forecast-refresh-ms: ${FORECAST_REFRESH_MS:21600000}
   forecast-on-startup: ${FORECAST_ON_STARTUP:false}
-  telegram-bot-token: ${TELEGRAM_BOT_TOKEN}
-  cors-origins: ${CORS_ORIGINS}
-  nepnlp-url: ${NEPNLP_URL}
+  telegram-bot-token: ${TELEGRAM_BOT_TOKEN:}
+  cors-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:3000}
+  nepnlp-url: ${NEPNLP_URL:}
+  admin-token: ${ADMIN_TOKEN:}
+  write-requests-per-minute: ${WRITE_REQUESTS_PER_MINUTE:20}
 management:
   endpoints:
     web:
       exposure:
         include: health
-

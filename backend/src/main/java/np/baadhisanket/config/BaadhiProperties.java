@@ -9,7 +9,17 @@ public record BaadhiProperties(
         boolean forecastOnStartup,
         String telegramBotToken,
         String corsOrigins,
-        String nepnlpUrl) {
+        String nepnlpUrl,
+        String adminToken,
+        Integer writeRequestsPerMinute) {
+
+    public boolean adminTokenRequired() {
+        return adminToken != null && !adminToken.isBlank();
+    }
+
+    public int writeLimitPerMinute() {
+        return writeRequestsPerMinute == null || writeRequestsPerMinute < 1 ? 20 : writeRequestsPerMinute;
+    }
 
     public boolean telegramEnabled() {
         return telegramBotToken != null && !telegramBotToken.isBlank();

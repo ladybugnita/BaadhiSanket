@@ -33,10 +33,10 @@ export const api = {
 }
 
 export const RISK = {
-  NORMAL: { color: '#2e7d32', ne: 'सामान्य', en: 'Normal' },
-  WARNING: { color: '#e69500', ne: 'चेतावनी', en: 'Warning' },
-  DANGER: { color: '#c62828', ne: 'खतरा', en: 'Danger' },
-  null: { color: '#78909c', ne: 'पूर्वानुमान छैन', en: 'No forecast yet' },
+  NORMAL: { color: '#3d7a52', ne: 'सामान्य', en: 'Normal' },
+  WARNING: { color: '#b0700f', ne: 'चेतावनी', en: 'Warning' },
+  DANGER: { color: '#a3302a', ne: 'खतरा', en: 'Danger' },
+  null: { color: '#7d8790', ne: 'पूर्वानुमान छैन', en: 'No forecast yet' },
 }
 
 export const risk = (level) => RISK[level] || RISK.null

@@ -34,7 +34,7 @@ public class NotificationService {
         }
         if (sub.telegramChatId() != null && !sub.telegramChatId().isBlank()) {
             String status = sendTelegram(sub.telegramChatId(), message) ? "SENT" : "FAILED_OR_DISABLED";
-            smsLog.save(new SmsLog(null, sub.id(), "telegram:" + sub.telegramChatId(), "TELEGRAM", alert.stationId(),
+            smsLog.save(new SmsLog(null, sub.id(), "telegram:" + mask(sub.telegramChatId()), "TELEGRAM", alert.stationId(),
                     alert.level(), sub.audience(), message, status, Instant.now()));
         }
     }
@@ -47,9 +47,15 @@ public class NotificationService {
                     .retrieve().toBodilessEntity();
             return true;
         } catch (Exception e) {
-            log.warn("Telegram send failed: {}", e.getMessage());
+            log.warn("Telegram send failed: {}", redact(e.getMessage()));
             return false;
         }
+    }
+
+    /** Removes the bot token from text before it is logged (client errors include the request URL). */
+    String redact(String text) {
+        if (text == null || !props.telegramEnabled()) return text;
+        return text.replace(props.telegramBotToken(), "<token>");
     }
 
     static String mask(String phone) {

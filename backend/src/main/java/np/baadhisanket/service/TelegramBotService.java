@@ -61,11 +61,12 @@ public class TelegramBotService {
                 notifier.sendTelegram(chatId, handle(chatId, (String) msg.get("text")));
             }
         } catch (Exception e) {
-            log.debug("Telegram poll failed: {}", e.getMessage());
+            log.debug("Telegram poll failed: {}", notifier.redact(e.getMessage()));
         }
     }
 
     String handle(String chatId, String text) {
+        if (text.isBlank() || text.length() > 200) return HELP;
         String[] parts = text.trim().toLowerCase(Locale.ROOT).split("\\s+");
         if (!parts[0].startsWith("/subscribe")) return HELP;
         if (parts.length < 2 || data.station(parts[1]).isEmpty()) return "स्टेशन भेटिएन।\n" + HELP;

@@ -9,6 +9,9 @@ result into Nepali alerts. Run locally from the ml/ folder:
 from __future__ import annotations
 
 import json
+import logging
+import os
+import threading
 from datetime import datetime
 
 from fastapi import FastAPI, HTTPException
@@ -19,7 +22,15 @@ from baadhi import predict
 
 app = FastAPI(title="BaadhiSanket ML API", version="0.1.0",
               description="Research prototype. Follow official DHM and NDRRMA warnings.")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Only the backend calls this API (server to server), so browsers get no CORS access unless
+# ML_CORS_ORIGINS lists origins explicitly (comma separated).
+_cors = [o.strip() for o in os.getenv("ML_CORS_ORIGINS", "").split(",") if o.strip()]
+if _cors:
+    app.add_middleware(CORSMiddleware, allow_origins=_cors, allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+
+log = logging.getLogger("baadhi.api")
+# One forecast run at a time: each run downloads data and runs 24 models.
+_forecast_lock = threading.Lock()
 
 
 def _jsonable(o):
@@ -48,20 +59,32 @@ def stations():
 @app.post("/forecast/run")
 def run_forecast(save: bool = True):
     """Fetch the latest data, forecast 24/48/72h ahead, optionally save to MongoDB."""
+    if not _forecast_lock.acquire(blocking=False):
+        raise HTTPException(409, "a forecast run is already in progress")
+    try:
+        return _run_forecast(save)
+    finally:
+        _forecast_lock.release()
+
+
+def _run_forecast(save: bool):
     try:
         daily, glofas_fc, rain_fc = predict.recent_daily()
         result = predict.forecast_now(daily, glofas_fc, rain_fc)
-    except FileNotFoundError as e:
-        raise HTTPException(503, str(e))
-    except Exception as e:  # upstream data API down etc.
-        raise HTTPException(502, f"forecast failed: {e}")
+    except FileNotFoundError:
+        log.exception("model files missing")
+        raise HTTPException(503, "model files missing: run the pipeline first")
+    except Exception:  # upstream data API down etc.
+        log.exception("forecast failed")
+        raise HTTPException(502, "forecast failed, see ML API log")
     saved = False
     if save:
         try:
             predict.save_forecasts(result, daily)
             saved = True
-        except Exception as e:
-            result["saveError"] = str(e)
+        except Exception:
+            log.exception("saving forecasts failed")
+            result["saveError"] = "saving to the database failed, see ML API log"
     result["saved"] = saved
     return _jsonable(result)
 

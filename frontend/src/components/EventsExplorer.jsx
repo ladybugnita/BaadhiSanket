@@ -2,21 +2,23 @@ import { useEffect, useMemo, useState } from 'react'
 import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from 'recharts'
 import { api } from '../api'
-import { BASIN_CENTER } from './RiskView'
+import { BASIN_CENTER, TILE_ATTRIBUTION, TILE_URL } from './RiskView'
+import { SkeletonBlock, SkeletonRows } from './Skeleton'
 
 const HAZARD_COLORS = {
-  Flood: '#1565c0', Landslide: '#6d4c41', 'Heavy Rainfall': '#00897b',
-  Inundation: '#5e35b1', 'Glacial lake outburst': '#d81b60',
+  Flood: '#1f5f8b', Landslide: '#7a5a3a', 'Heavy Rainfall': '#4f7f86',
+  Inundation: '#7fa3bf', 'Glacial lake outburst': '#a3302a',
 }
 
 export default function EventsExplorer({ stations }) {
   const [incidents, setIncidents] = useState([])
+  const [loading, setLoading] = useState(true)
   const [reports, setReports] = useState([])
   const [hazard, setHazard] = useState('ALL')
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    api.incidents().then(setIncidents).catch((e) => setError(e.message))
+    api.incidents().then(setIncidents).catch((e) => setError(e.message)).finally(() => setLoading(false))
     api.reports().then(setReports).catch(() => {})
   }, [])
 
@@ -55,8 +57,8 @@ export default function EventsExplorer({ stations }) {
   return (
     <div className="grid-2">
       <section className="card">
-        <div className="row-between">
-          <h2>विगतका बाढी र पहिरो <small>Past floods and landslides (BIPAD)</small></h2>
+        <div className="panel-head">
+          <h2><span lang="ne">विगतका बाढी र पहिरो</span> <small>Past floods and landslides (BIPAD)</small></h2>
           <select value={hazard} onChange={(e) => setHazard(e.target.value)}>
             <option value="ALL">All hazards</option>
             {hazards.map((h) => <option key={h} value={h}>{h}</option>)}
@@ -64,7 +66,7 @@ export default function EventsExplorer({ stations }) {
         </div>
         {error && <p className="error">{error}</p>}
         <MapContainer center={BASIN_CENTER} zoom={9} className="map" scrollWheelZoom={false}>
-          <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+          <TileLayer attribution={TILE_ATTRIBUTION} url={TILE_URL} />
           {hotspots.map((h, idx) => {
             const main = Object.entries(h.hazards).sort((a, b) => b[1] - a[1])[0][0]
             return (
@@ -79,45 +81,49 @@ export default function EventsExplorer({ stations }) {
             )
           })}
           {reports.map((r) => (
-            <CircleMarker key={r.id} center={[r.lat, r.lon]} radius={6} pathOptions={{ color: '#ff6f00', fillOpacity: 0.9 }}>
+            <CircleMarker key={r.id} center={[r.lat, r.lon]} radius={6} pathOptions={{ color: '#14212b', weight: 2, fillColor: '#fbfaf7', fillOpacity: 1 }}>
               <Tooltip>Community report (unverified): {r.observation} {r.note}</Tooltip>
             </CircleMarker>
           ))}
           {stations.map((s) => (
-            <CircleMarker key={s.id} center={[s.lat, s.lon]} radius={5} pathOptions={{ color: '#000', fillColor: '#fff', fillOpacity: 1 }}>
+            <CircleMarker key={s.id} center={[s.lat, s.lon]} radius={5} pathOptions={{ color: '#14212b', fillColor: '#14212b', fillOpacity: 1 }}>
               <Tooltip>Forecast point: {s.name}</Tooltip>
             </CircleMarker>
           ))}
         </MapContainer>
         <ul className="legend">
           {Object.entries(HAZARD_COLORS).map(([k, c]) => <li key={k}><span className="dot" style={{ background: c }} />{k}</li>)}
-          <li><span className="dot" style={{ background: '#ff6f00' }} />Community report</li>
+          <li><span className="dot ring" />Community report (unverified)</li>
         </ul>
-        <p className="muted small">Circle size = number of recorded incidents at that place. Districts: Rasuwa and Nuwakot. BIPAD records start around 2011 and depend on local reporting, so remote areas may be under-recorded. Many records share one map point (often a ward or municipality centre), so a big circle means many records were filed there, not that every incident happened at that exact spot.</p>
+        <details className="notes"><summary>About this data</summary><p>Circle size = number of recorded incidents at that place. Districts: Rasuwa and Nuwakot. BIPAD records start around 2011 and depend on local reporting, so remote areas may be under-recorded. Many records share one map point (often a ward or municipality centre), so a big circle means many records were filed there, not that every incident happened at that exact spot.</p></details>
       </section>
       <section className="card">
         <h3>Incidents per year</h3>
+        {loading ? <SkeletonBlock height={260} /> : (
         <ResponsiveContainer width="100%" height={260}>
           <BarChart data={byYear}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
+            <CartesianGrid stroke="#e4e1d9" vertical={false} />
             <XAxis dataKey="year" tick={{ fontSize: 11 }} />
             <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-            <RTooltip />
-            <Legend />
+            <RTooltip contentStyle={{ borderRadius: 2, border: '1px solid #c9c5bb', fontSize: 12 }} cursor={{ fill: '#ece9e2' }} />
+            <Legend wrapperStyle={{ fontSize: 12 }} />
             {hazards.filter((h) => hazard === 'ALL' || h === hazard).map((h) => (
               <Bar key={h} dataKey={h} stackId="a" fill={HAZARD_COLORS[h] || '#888'} />
             ))}
           </BarChart>
         </ResponsiveContainer>
+        )}
         <h3>Most repeatedly affected places</h3>
+        {loading ? <SkeletonRows rows={6} /> : (
         <table className="table">
-          <thead><tr><th>Place</th><th>Incidents</th><th>Deaths</th></tr></thead>
+          <thead><tr><th>Place</th><th className="num">Incidents</th><th className="num">Deaths</th></tr></thead>
           <tbody>
             {hotspots.slice(0, 12).map((h, i) => (
-              <tr key={i}><td>{h.label}</td><td>{h.count}</td><td>{h.deaths || 0}</td></tr>
+              <tr key={i}><td>{h.label}</td><td className="num">{h.count}</td><td className="num">{h.deaths || 0}</td></tr>
             ))}
           </tbody>
         </table>
+        )}
       </section>
     </div>
   )
